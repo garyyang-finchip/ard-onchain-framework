@@ -8,12 +8,25 @@ import {ISkillTokenKernel} from "../assets/erc-8444/contracts/adapters/interface
 import {ITaskTenderKernel} from "../assets/erc-8444/contracts/adapters/interfaces/ITaskTenderKernel.sol";
 import {ISkillToken} from "./fixtures/skill-token/interfaces/ISkillToken.sol";
 import {ITaskTender} from "./fixtures/task-token/interfaces/ITaskTender.sol";
+import {TaskToken as TaskTokenAdmission} from "./fixtures/task-token-admission/TaskToken.sol";
+import {ITaskTender as ITaskTenderAdmission} from "./fixtures/task-token-admission/interfaces/ITaskTender.sol";
 import {AgentAdapter} from "../assets/erc-8444/contracts/adapters/AgentAdapter.sol";
 
 /// @dev A contract that looks like an NFT but does not declare the skill or tender kernel interface.
 contract PlainNFT {
     function supportsInterface(bytes4 id) external pure returns (bool) {
         return id == 0x01ffc9a7 || id == 0x80ac58cd;
+    }
+
+    function ownerOf(uint256) external pure returns (address) {
+        return address(0xBEEF);
+    }
+}
+
+/// @dev An NFT that declares an unrelated interface id next to ERC-721: neither tender kernel revision.
+contract OtherKernelNFT {
+    function supportsInterface(bytes4 id) external pure returns (bool) {
+        return id == 0x01ffc9a7 || id == 0x80ac58cd || id == 0x12345678;
     }
 
     function ownerOf(uint256) external pure returns (address) {
@@ -107,6 +120,86 @@ contract ARDAdaptersTest is ARDBase {
         vm.prank(judge);
         vm.expectRevert(IARDOnchainRegistry.NotController.selector);
         reg.register(ARDKinds.TASK, address(tasks), taskId, DESC, "", "");
+    }
+
+    // Two revisions of the tender kernel are on chain: the first (interface id 0xc319d532) and the one
+    // that added the mint-time admission authority (0xeff5638b). The adapter admits both.
+
+    function test_task_adapter_tender_kernel_interface_ids() public view {
+        assertEq(taskAdapter.TENDER_INTERFACE_ID(), bytes4(0xc319d532));
+        assertEq(taskAdapter.TENDER_INTERFACE_ID_ADMISSION(), bytes4(0xeff5638b));
+        // the second id is what the revised token actually declares, and it differs from the first
+        // by exactly the selector the revision added
+        assertEq(taskAdapter.TENDER_INTERFACE_ID_ADMISSION(), type(ITaskTenderAdmission).interfaceId);
+        assertEq(
+            taskAdapter.TENDER_INTERFACE_ID_ADMISSION(),
+            taskAdapter.TENDER_INTERFACE_ID() ^ ITaskTenderAdmission.admissionAuthorityOf.selector
+        );
+    }
+
+    function test_task_adapter_admits_the_first_tender_kernel_revision() public view {
+        // the vendored first-revision token declares 0xc319d532 only
+        assertTrue(tasks.supportsInterface(taskAdapter.TENDER_INTERFACE_ID()));
+        assertFalse(tasks.supportsInterface(taskAdapter.TENDER_INTERFACE_ID_ADMISSION()));
+        assertTrue(taskAdapter.exists(address(tasks), taskId));
+        assertEq(taskAdapter.controllerOf(address(tasks), taskId), bob);
+        assertTrue(taskAdapter.backed(address(tasks), taskId));
+        assertEq(taskAdapter.anchorHint(address(tasks), taskId), TASK_HASH);
+    }
+
+    function test_task_adapter_admits_the_admission_authority_revision() public {
+        TaskTokenAdmission tasks2 = new TaskTokenAdmission("Task", "TSK2");
+        // the revised token declares 0xeff5638b only
+        assertTrue(tasks2.supportsInterface(taskAdapter.TENDER_INTERFACE_ID_ADMISSION()));
+        assertFalse(tasks2.supportsInterface(taskAdapter.TENDER_INTERFACE_ID()));
+
+        ITaskTenderAdmission.TenderTerms memory terms = ITaskTenderAdmission.TenderTerms({
+            asset: address(0),
+            rewardPerCompletion: 0.001 ether,
+            maxCompletions: 0,
+            submitBy: 0,
+            settleBy: uint64(block.timestamp + 90 days),
+            epochLength: 0,
+            maxCompletionsPerEpoch: 0,
+            judgmentWindow: 7 days
+        });
+        // open submission (no admission authority); the extra mint argument is the only call-site difference
+        uint256 id2 = tasks2.mintTask(bob, bob, judge, keccak256("task-md-2"), TASK_HASH, "ipfs://task-package-2", terms, address(0));
+        assertTrue(taskAdapter.exists(address(tasks2), id2));
+        assertFalse(taskAdapter.exists(address(tasks2), id2 + 1));
+        assertEq(taskAdapter.controllerOf(address(tasks2), id2), bob);
+        assertEq(taskAdapter.anchorHint(address(tasks2), id2), TASK_HASH);
+
+        // backed follows the same live-tender rule as the first revision
+        assertFalse(taskAdapter.backed(address(tasks2), id2)); // not yet escrowed
+        vm.prank(bob);
+        tasks2.fundTask{value: 0.01 ether}(id2, 0.01 ether);
+        assertTrue(taskAdapter.backed(address(tasks2), id2));
+
+        // and the record registers on the kernel through the same adapter
+        vm.prank(bob);
+        bytes32 recordId = reg.register(ARDKinds.TASK, address(tasks2), id2, DESC, "ipfs://desc-task-2", "urn:air:bob.example:tenders:two");
+        assertEq(reg.controllerOf(recordId), bob);
+        assertTrue(reg.backed(recordId));
+        assertEq(reg.anchorHintOf(recordId), TASK_HASH);
+
+        vm.prank(bob);
+        tasks2.cancelTask(id2);
+        assertFalse(reg.backed(recordId));
+        assertTrue(taskAdapter.exists(address(tasks2), id2));
+    }
+
+    function test_task_adapter_refuses_tokens_declaring_neither_revision() public {
+        PlainNFT plain = new PlainNFT();
+        OtherKernelNFT other = new OtherKernelNFT();
+        assertFalse(taskAdapter.exists(address(plain), 1));
+        assertFalse(taskAdapter.exists(address(other), 1));
+        assertEq(taskAdapter.controllerOf(address(other), 1), address(0));
+        assertFalse(taskAdapter.backed(address(other), 1));
+        assertEq(taskAdapter.anchorHint(address(other), 1), bytes32(0));
+        vm.prank(address(0xBEEF));
+        vm.expectRevert(IARDOnchainRegistry.AnchorMissing.selector);
+        reg.register(ARDKinds.TASK, address(other), 1, DESC, "", "");
     }
 
     // ---------------------------------------------------------------- agent

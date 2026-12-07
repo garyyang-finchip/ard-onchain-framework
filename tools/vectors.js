@@ -139,8 +139,13 @@ const digest = ard.claimDigest(chainId, verifyingContract, claim);
     });
     ids[name] = '0x' + x.toString(16).padStart(8, '0');
   }
+  // the tender kernel revision that added admissionAuthorityOf(uint256): its id is the first id XOR that selector
+  if (ids.ITaskTenderKernel) {
+    const sel = BigInt(ethers.id('admissionAuthorityOf(uint256)').slice(0, 10));
+    ids.ITaskTenderKernelAdmission = '0x' + (BigInt(ids.ITaskTenderKernel) ^ sel).toString(16).padStart(8, '0');
+  }
   write('interface-ids.json', {
-    description: 'ERC-165 interface ids = XOR of all function selectors (ethers v6 over the forge ABI); re-derived with type(I).interfaceId in Solidity.',
+    description: 'ERC-165 interface ids = XOR of all function selectors (ethers v6 over the forge ABI); re-derived with type(I).interfaceId in Solidity. ITaskTenderKernelAdmission is the tender kernel revision that added admissionAuthorityOf(uint256): the first id XOR that selector; the task adapter admits both.',
     ids,
   });
 })();

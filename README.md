@@ -2,7 +2,7 @@
 
 > **Agentic Resource Discovery (ARD) Onchain** — an address-rooted onchain value registry whose records are conformant ARD entries.
 
-**Status:** **ERC-8444, Draft** — merged into ethereum/ERCs on 2026-10-15 via [PR #2073](https://github.com/ethereum/ERCs/pull/2073) ([eips.ethereum.org/ERCS/erc-8444](https://eips.ethereum.org/ERCS/erc-8444); discussion: [Ethereum Magicians 29963](https://ethereum-magicians.org/t/erc-8444-agentic-resource-discovery-ard-onchain/29963)). Contents: the ERC text (`ERCS/erc-8444.md`), reference kernel and four kind adapters (Solidity, Foundry, 44 tests against the real vendored companion contracts), cross-language vectors (ethers v6 + RFC 8785 ↔ solc), a Node.js resolver/gateway that passes the official ARD conformance CLI, and the **Sepolia reference deployment** (kernel v1.1 [`0x126795eCa2A10ea5B2d065a8049e01B6fcDAaa78`](https://sepolia.etherscan.io/address/0x126795eCa2A10ea5B2d065a8049e01B6fcDAaa78), 2026-10-16) with one record per kind and the adoption demonstration on chain, documented in `docs/sepolia-evidence.md`.
+**Status:** **ERC-8444, Draft** — merged into ethereum/ERCs on 2026-10-15 via [PR #2073](https://github.com/ethereum/ERCs/pull/2073) ([eips.ethereum.org/ERCS/erc-8444](https://eips.ethereum.org/ERCS/erc-8444); discussion: [Ethereum Magicians 29963](https://ethereum-magicians.org/t/erc-8444-agentic-resource-discovery-ard-onchain/29963)). Contents: the ERC text (`ERCS/erc-8444.md`), reference kernel and four kind adapters (Solidity, Foundry, 48 tests against the real vendored companion contracts), cross-language vectors (ethers v6 + RFC 8785 ↔ solc), a Node.js resolver/gateway that passes the official ARD conformance CLI, and the **Sepolia reference deployment** (kernel v1.1 [`0x126795eCa2A10ea5B2d065a8049e01B6fcDAaa78`](https://sepolia.etherscan.io/address/0x126795eCa2A10ea5B2d065a8049e01B6fcDAaa78), 2026-10-16) with one record per kind and the adoption demonstration on chain, documented in `docs/sepolia-evidence.md`.
 
 ## What it is
 
@@ -19,7 +19,7 @@ Companion drafts anchored in v1: token-bound executable skills (ERC-8338), token
 ## Repository
 
 ```
-ERCS/erc-8444.md                     the ERC text (self-contained; identical to ethereum/ERCs master as merged from PR #2073)
+ERCS/erc-8444.md                     the ERC text (self-contained; as filed to ethereum/ERCs — PR #2073 and #2076 merged, the tender kernel interface ids update pending)
 docs/design-memo.md                  design memo v0.2 — principles, object model, decisions log, upstream proposals
 docs/test-record.md                  toolchain, sizes, full test list, gateway e2e steps, conformance results, limitations
 docs/magicians-post.md               the Ethereum Magicians thread opener
@@ -32,7 +32,7 @@ assets/erc-8444/schemas/             value-context.jsonld, ai-task.schema.json
 assets/erc-8444/examples/            one authored descriptor per kind + a gateway /.well-known/ard.json
 assets/erc-8444/vectors/             kind-ids, record-id, domain-claim (EIP-712), descriptor-hash (JCS), alias, interface-ids
 assets/erc-8444/vendor/ard/          ARD entry schema + context, Apache-2.0, pinned to ard-spec commit 49eb4df6
-test/                                Foundry suites; test/fixtures/ = vendored real skill token, task tender kernel, AID registry
+test/                                Foundry suites; test/fixtures/ = vendored real skill token, task tender kernel (both interface revisions), AID registry
 tools/lib/ard.js                     resolver-side profile helpers (member classes, JCS hash, record ids, aliases, EIP-712 claim)
 tools/vectors.js                     regenerates the vectors
 tools/make-manifest-example.js       rebuilds the gateway manifest example from the authored examples
@@ -47,14 +47,14 @@ scripts/make-filing-package.py       builds and lints the ethereum/ERCs submissi
 
 ```bash
 forge install foundry-rs/forge-std   # once; lib/ is not vendored
-forge build && forge test            # 44 tests
+forge build && forge test            # 48 tests
 npm install
 node tools/vectors.js                # regenerate vectors (after forge build, for the interface ids)
 node tools/gateway/test.js           # anvil end-to-end + ARD conformance CLI (needs python3; `pip install jsonschema` for schema mode)
 python3 scripts/make-filing-package.py               # build + lint the ethereum/ERCs package (ERC-8444)
 ```
 
-`foundry.toml` pins solc 0.8.24. Runtime sizes: kernel 9,939 bytes; adapters 470–1,933 bytes. ERC-165 ids: `IARDOnchainRegistry` `0x881908a5`, `IARDKindAdapter` `0x67bde273`.
+`foundry.toml` pins solc 0.8.24. Runtime sizes: kernel 9,939 bytes; adapters 470–2,061 bytes. ERC-165 ids: `IARDOnchainRegistry` `0x881908a5`, `IARDKindAdapter` `0x67bde273`; the task adapter admits both published tender kernel interface ids, `0xc319d532` and `0xeff5638b` (`assets/erc-8444/vectors/interface-ids.json`).
 
 ## Running a gateway
 

@@ -9,6 +9,8 @@ import {IARDOnchainRegistry} from "../assets/erc-8444/contracts/interfaces/IARDO
 import {IARDKindAdapter} from "../assets/erc-8444/contracts/interfaces/IARDKindAdapter.sol";
 import {ISkillTokenKernel} from "../assets/erc-8444/contracts/adapters/interfaces/ISkillTokenKernel.sol";
 import {ITaskTenderKernel} from "../assets/erc-8444/contracts/adapters/interfaces/ITaskTenderKernel.sol";
+import {ITaskTender as ITaskTenderAdmission} from "./fixtures/task-token-admission/interfaces/ITaskTender.sol";
+import {TaskAdapter} from "../assets/erc-8444/contracts/adapters/TaskAdapter.sol";
 import {ARDKinds} from "../assets/erc-8444/contracts/libraries/ARDKinds.sol";
 
 /// @dev Cross-language vectors: every value produced by tools/vectors.js (ethers v6 + RFC 8785) is
@@ -90,11 +92,13 @@ contract ARDVectorsTest is Test {
         assertEq(j.readBytes32(".cases[4].sha256"), j.readBytes32(".cases[0].sha256"), "alias == authored");
     }
 
-    function test_interface_id_vectors() public view {
+    function test_interface_id_vectors() public {
         string memory j = _load("interface-ids.json");
         assertEq(bytes4(j.readBytes(".ids.IARDOnchainRegistry")), type(IARDOnchainRegistry).interfaceId);
         assertEq(bytes4(j.readBytes(".ids.IARDKindAdapter")), type(IARDKindAdapter).interfaceId);
         assertEq(bytes4(j.readBytes(".ids.ISkillTokenKernel")), type(ISkillTokenKernel).interfaceId);
         assertEq(bytes4(j.readBytes(".ids.ITaskTenderKernel")), type(ITaskTenderKernel).interfaceId);
+        assertEq(bytes4(j.readBytes(".ids.ITaskTenderKernelAdmission")), type(ITaskTenderAdmission).interfaceId);
+        assertEq(bytes4(j.readBytes(".ids.ITaskTenderKernelAdmission")), new TaskAdapter().TENDER_INTERFACE_ID_ADMISSION());
     }
 }
