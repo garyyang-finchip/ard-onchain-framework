@@ -19,7 +19,7 @@ Companion drafts anchored in v1: token-bound executable skills (ERC-8338), token
 ## Repository
 
 ```
-ERCS/erc-8444.md                     the ERC text (self-contained; as filed to ethereum/ERCs — PR #2073 and #2076 merged, the tender kernel interface ids update pending)
+ERCS/erc-8444.md                     the ERC text (self-contained; identical to ethereum/ERCs master as merged from PR #2073, #2076 and #2333)
 docs/design-memo.md                  design memo v0.2 — principles, object model, decisions log, upstream proposals
 docs/test-record.md                  toolchain, sizes, full test list, gateway e2e steps, conformance results, limitations
 docs/magicians-post.md               the Ethereum Magicians thread opener
